@@ -21,8 +21,10 @@ MODE = os.getenv("MODE") or rng.choice(["solo", "duel"])
 N = rng.randrange(260, 421, 10)
 LIMIT = rng.choice([35, 40, 45])
 TARGET = LIMIT * rng.uniform(0.74, 1.07)  # above 1.0 means the clock may win
-TWIST = rng.choice([-1, 1]) * math.tau * rng.uniform(0.7, 2.2) / N
-GAP = math.radians(rng.uniform(105, 145))
+TWIST = rng.choice([-1, 1]) * rng.uniform(0.035, 0.060)  # gap offset per ring (rad)
+GAP_BASE = math.radians(rng.uniform(115, 145) - (20 if MODE == "duel" else 0))
+GAP_MIN, GAP_MAX = math.radians(55), math.radians(230)
+GAP = GAP_BASE
 SPIN = rng.choice([-1, 1]) * rng.uniform(0.018, 0.032)
 
 PALETTES = [
@@ -82,7 +84,7 @@ class Ball:
         self.p = np.array([CX + side, CY - 20 * K])
         self.v = np.array([math.cos(a), math.sin(a)]) * 12 * K
         self.name, self.color = name, color
-        self.score, self.cool, self.trail = 0, 0, []
+        self.score, self.trail = 0, []
 
 
 balls = ([Ball(0, *NAMES_COLORS[0]), Ball(1, *NAMES_COLORS[1])] if MODE == "duel"
@@ -93,6 +95,7 @@ r_in = R_MIN        # its radius
 rot = rng.uniform(0, math.tau)
 debris = np.zeros((0, 8), np.float32)  # x, y, vx, vy, life, r, g, b
 sounds = []         # (time, kind, value)
+pending = 0         # rings broken since the last break sound
 finished_at = timed_out_at = None
 
 
@@ -103,7 +106,7 @@ def wrap(a):
 def shatter(start, count):
     """Turn rings [start, start+count) into dust that keeps their shape."""
     global debris
-    per = max(40, min(260, 3200 // count))
+    per = max(40, min(130, 3200 // count))
     parts = []
     for k in range(start, start + count):
         radius = r_in + (k - start) * SPACING
@@ -113,62 +116,71 @@ def shatter(start, count):
         push = nrng.uniform(0.5, 5.0, per) * K
         vx = np.cos(ang) * push + nrng.normal(0, 1.2 * K, per)
         vy = np.sin(ang) * push + nrng.normal(0, 1.2 * K, per) - 1.5 * K
-        life = nrng.uniform(25, 75, per)
+        life = nrng.uniform(18, 55, per)
         col = np.tile(RING_COL[k], (per, 1))
         parts.append(np.column_stack([x, y, vx, vy, life, col]))
     debris = np.vstack([debris, *parts]).astype(np.float32)[-14000:]
 
 
+def in_opening(ball_angle, dist, ring):
+    """True only if the whole ball is inside this ring's visible opening."""
+    off = abs(wrap(ball_angle - rot - ring * TWIST))
+    return off < GAP / 2 - math.asin(min(1.0, BALL_R / max(dist, BALL_R)))
+
+
+def collide(b, now, wall_speed):
+    """The ball only reacts to ink: openings break the ring, solid arcs bounce."""
+    global first, r_in, pending, finished_at
+    while first < N:
+        d = b.p - (CX, CY)
+        dist = float(np.hypot(*d))
+        if dist == 0 or dist + BALL_R < r_in - HALF_LINE:
+            return  # not touching the innermost ring yet
+        if in_opening(math.atan2(d[1], d[0]), dist, first):
+            # flying into the empty space: that ring shatters, no bounce
+            shatter(first, 1)
+            first += 1
+            r_in += SPACING
+            b.score += 1
+            pending += 1
+            if first >= N:
+                finished_at = now
+            continue
+        # touching a drawn arc: elastic bounce off a wall that is closing in
+        n = d / dist
+        b.p = np.array([CX, CY]) + n * (r_in - HALF_LINE - BALL_R)
+        approach = float(b.v @ n) + wall_speed
+        if approach > 0:
+            b.v -= 2 * approach * n
+            tilt = rng.uniform(-0.07, 0.07)  # tiny surface roughness, avoids loops
+            c, s = math.cos(tilt), math.sin(tilt)
+            turned = np.array([c * b.v[0] - s * b.v[1], s * b.v[0] + c * b.v[1]])
+            if float(turned @ n) < 0:
+                b.v = turned
+            speed = float(np.hypot(*b.v))
+            b.v *= min(max(speed, 17 * K), 25 * K) / max(speed, 1e-6)
+            if not sounds or now - sounds[-1][0] > 0.09:
+                sounds.append((now, "bounce", first / N))
+        return
+
+
 def step(now):
-    global first, r_in, rot, debris, finished_at
-    rot += SPIN
-    sub = 5
-    for b in balls:
-        b.cool = max(0, b.cool - 1)
+    global first, r_in, rot, debris, GAP, pending
+    # Pacing: openings widen or narrow slowly; what is drawn is what collides.
+    behind = N * min(now / TARGET, 1.0) - first
+    if now > TARGET:
+        behind += (now - TARGET) * 40
+    wanted = min(max(GAP_BASE + behind / N * math.radians(800), GAP_MIN), GAP_MAX)
+    GAP += min(max(wanted - GAP, -0.012), 0.012)
+    sub = 8
     for _ in range(sub):
+        rot += SPIN / sub
+        # the whole spiral keeps closing in around the balls
+        wall_speed = min((r_in - R_MIN) * 0.022, 7 * K)
+        r_in -= wall_speed / sub
         for b in balls:
             b.v[1] += GRAVITY / sub
             b.p += b.v / sub
-            if first >= N:
-                continue
-            d = b.p - (CX, CY)
-            dist = float(np.hypot(*d))
-            if dist + BALL_R < r_in - HALF_LINE or dist == 0:
-                continue
-            n = d / dist
-            outward = float(b.v @ n)
-            ang = math.atan2(d[1], d[0])
-            in_gap = abs(wrap(ang - rot - first * TWIST)) < GAP / 2
-            if in_gap and b.cool == 0 and outward > 0:
-                # Pace the run: break more rings when behind the target time.
-                left = max(TARGET - now, 1.5)
-                hits_left = max(left * 1.15, 1)
-                burst = (N - first) / hits_left * rng.uniform(0.55, 1.6)
-                burst = int(min(max(burst, 3), 48, N - first))
-                if now > TARGET - 1.5 and TARGET <= LIMIT:
-                    burst = N - first if N - first < 60 else max(burst, 30)
-                shatter(first, burst)
-                first += burst
-                r_in += burst * SPACING
-                b.score += burst
-                b.cool = 9
-                sounds.append((now, "break", burst))
-                if first >= N:
-                    finished_at = now
-                    continue
-            # bounce back inside, with a little chaos so paths never repeat
-            if outward > 0:
-                b.v -= 2 * outward * n
-                jitter = rng.uniform(-0.45, 0.45)
-                c, s = math.cos(jitter), math.sin(jitter)
-                b.v = np.array([c * b.v[0] - s * b.v[1], s * b.v[0] + c * b.v[1]])
-                if float(b.v @ n) > 0:
-                    b.v -= 2 * float(b.v @ n) * n
-                speed = rng.uniform(15, 25) * K
-                b.v *= speed / max(float(np.hypot(*b.v)), 1e-6)
-                if not sounds or now - sounds[-1][0] > 0.07:
-                    sounds.append((now, "bounce", first / N))
-            b.p = np.array([CX, CY]) + n * (r_in - HALF_LINE - BALL_R - 0.5)
         if len(balls) == 2:
             a, b = balls
             d = b.p - a.p
@@ -182,8 +194,12 @@ def step(now):
                 push = (2 * BALL_R - dist) / 2
                 a.p -= n * push
                 b.p += n * push
-    # the whole spiral keeps closing in around the balls
-    r_in += (R_MIN - r_in) * 0.022
+        # alternate who goes first so neither ball is favoured
+        for b in rng.sample(balls, len(balls)):
+            collide(b, now, wall_speed)
+    if pending and (not sounds or now - sounds[-1][0] > 0.09 or first >= N):
+        sounds.append((now, "break", pending))
+        pending = 0
     for b in balls:
         b.trail = (b.trail + [tuple(b.p)])[-14:]
     if len(debris):
