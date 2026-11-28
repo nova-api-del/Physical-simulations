@@ -3,7 +3,7 @@
 Every run picks a new seed, mode, palette, ring count and spiral shape.
 Environment (optional): SEED, MODE=solo|duel, OUT_W (default 1080).
 """
-import json, math, os, random, subprocess, wave
+import colorsys, json, math, os, random, subprocess, wave
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -27,20 +27,36 @@ GAP_MIN, GAP_MAX = math.radians(55), math.radians(230)
 GAP = GAP_BASE
 SPIN = rng.choice([-1, 1]) * rng.uniform(0.018, 0.032)
 
-PALETTES = [
-    # background centre, background edge, ring gradient
-    ((22, 30, 66), (5, 6, 18), [(70, 230, 255), (150, 110, 255), (255, 90, 190)]),
-    ((10, 46, 44), (2, 12, 16), [(190, 255, 110), (40, 230, 180), (60, 150, 255)]),
-    ((58, 20, 44), (14, 4, 16), [(255, 214, 90), (255, 112, 80), (230, 60, 150)]),
-    ((36, 24, 70), (8, 4, 22), [(255, 150, 220), (130, 140, 255), (90, 250, 220)]),
-    ((16, 18, 24), (2, 2, 4), [(255, 255, 255), (130, 200, 255), (60, 90, 255)]),
-]
-BG_IN, BG_OUT, STOPS = rng.choice(PALETTES)
-NAMES_COLORS = rng.choice([
-    [("GOLD", (255, 200, 40)), ("CYAN", (40, 220, 255))],
-    [("RED", (255, 70, 80)), ("GREEN", (60, 230, 110))],
-    [("PINK", (255, 90, 200)), ("LIME", (180, 240, 50))],
-])
+def hsv(h, s, v):
+    return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(h % 1.0, s, v))
+
+
+def bright(h, s):
+    """A vivid colour that stays readable on the dark background."""
+    c = np.array(hsv(h, s, 1.0), np.float64)
+    lum = float(c @ (0.2126, 0.7152, 0.0722)) / 255
+    if lum < 0.45:  # deep blues and violets: lift toward white
+        c += (255 - c) * (0.45 - lum) / (1 - lum)
+    return tuple(int(x) for x in c)
+
+
+# Every run invents its own colours.
+base_hue = rng.random()
+bg_hue = base_hue + rng.uniform(0.35, 0.65)
+bg_sat = rng.uniform(0.45, 0.8)
+BG_IN = hsv(bg_hue, bg_sat, rng.uniform(0.18, 0.30))
+BG_OUT = hsv(bg_hue + rng.uniform(-0.06, 0.06), bg_sat, rng.uniform(0.03, 0.08))
+hue_step = rng.choice([-1, 1]) * rng.uniform(0.07, 0.24)
+STOPS = [bright(base_hue + i * hue_step, rng.uniform(0.45, 0.85)) for i in range(3)]
+SOLO_COLOR = (255, 255, 255) if rng.random() < 0.3 else bright(rng.random(), rng.uniform(0.25, 0.75))
+
+# Duel balls are named after their colour, so the two are kept far apart.
+HUES = [("RED", 0.99), ("ORANGE", 0.07), ("YELLOW", 0.15), ("LIME", 0.24), ("GREEN", 0.37),
+        ("CYAN", 0.51), ("BLUE", 0.61), ("PURPLE", 0.76), ("PINK", 0.90)]
+i = rng.randrange(len(HUES))
+j = (i + rng.randrange(3, len(HUES) - 2)) % len(HUES)
+NAMES_COLORS = [(HUES[n][0], hsv(HUES[n][1], 0.85 if HUES[n][0] != "BLUE" else 0.72, 1.0))
+                for n in (i, j)]
 
 CX, CY = W / 2, H / 2
 SPACING = 11 * K
@@ -88,7 +104,7 @@ class Ball:
 
 
 balls = ([Ball(0, *NAMES_COLORS[0]), Ball(1, *NAMES_COLORS[1])] if MODE == "duel"
-         else [Ball(0, "BALL", (255, 255, 255))])
+         else [Ball(0, "BALL", SOLO_COLOR)])
 
 first = 0           # innermost ring still alive
 r_in = R_MIN        # its radius
@@ -390,7 +406,7 @@ def main():
         wf.setframerate(sr)
         wf.writeframes(pcm.tobytes())
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", "audio.wav",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest",
                     "-movflags", "+faststart", "output.mp4"], check=True)
     Path(raw).unlink(missing_ok=True)
     meta = metadata(seconds)

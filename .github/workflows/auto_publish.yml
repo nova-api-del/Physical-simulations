@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Upload to YouTube (untick to only render a test video)"
+        description: "Publish (untick to only render a test video)"
         type: boolean
         default: true
       privacy:
-        description: "YouTube visibility"
+        description: "YouTube visibility (Instagram posts only when public)"
         type: choice
         options: [public, unlisted, private]
         default: public
@@ -36,6 +36,7 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
       - name: Generate video
+        id: generate
         run: python src/simulator.py
       - name: Save video artifact
         uses: actions/upload-artifact@v4
@@ -53,3 +54,12 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY: ${{ inputs.privacy }}
         run: python src/publish_youtube.py
+      - name: Publish to Instagram
+        # runs even if YouTube failed; Instagram has no private test mode
+        if: >-
+          !cancelled() && steps.generate.outcome == 'success' &&
+          (github.event_name == 'schedule' || (inputs.publish && inputs.privacy == 'public'))
+        env:
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: python src/publish_instagram.py

@@ -1,0 +1,68 @@
+"""Publish output.mp4 as an Instagram Reel (official Graph API, resumable upload).
+
+Needs an Instagram professional account linked to a Facebook Page. Secrets come
+from the environment and are never printed; if missing, publishing is skipped.
+"""
+import json, os, sys, time
+from pathlib import Path
+import requests
+
+VERSION = "v26.0"
+GRAPH = f"https://graph.facebook.com/{VERSION}"
+NAMES = ("INSTAGRAM_USER_ID", "INSTAGRAM_ACCESS_TOKEN")
+
+
+def call(stage, method, url, **kwargs):
+    try:
+        r = requests.request(method, url, **kwargs)
+        data = r.json()
+    except (requests.RequestException, ValueError) as e:
+        # the exception text may contain request details, so only name its type
+        raise SystemExit(f"Instagram {stage} failed: {type(e).__name__}")
+    if not r.ok or "error" in data:
+        err = data.get("error") or data.get("debug_info") or {}
+        raise SystemExit(f"Instagram {stage} failed: HTTP {r.status_code}: {err.get('message')}")
+    return data
+
+
+def main():
+    creds = {n: os.getenv(n, "").strip() for n in NAMES}
+    missing = [n for n, v in creds.items() if not v]
+    if missing:
+        print("Instagram publishing skipped. Missing secrets: " + ", ".join(missing))
+        return
+    user, token = creds[NAMES[0]], creds[NAMES[1]]
+    auth = {"Authorization": f"OAuth {token}"}
+    video = Path("output.mp4")
+    meta = json.loads(Path("metadata.json").read_text(encoding="utf-8"))
+    caption = meta["title"].replace(" #shorts", "") + "\n\n" + \
+        meta["description"].replace("#shorts", "#reels")
+
+    box = call("create", "POST", f"{GRAPH}/{user}/media", headers=auth, timeout=60,
+               data={"media_type": "REELS", "upload_type": "resumable", "caption": caption})
+    container = box["id"]
+    upload_url = box.get("uri") or \
+        f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{container}"
+    with video.open("rb") as f:
+        call("upload", "POST", upload_url, data=f, timeout=900,
+             headers={**auth, "offset": "0", "file_size": str(video.stat().st_size)})
+
+    for _ in range(40):  # up to 10 minutes of processing
+        status = call("status", "GET", f"{GRAPH}/{container}", headers=auth, timeout=60,
+                      params={"fields": "status_code"}).get("status_code")
+        if status == "FINISHED":
+            break
+        if status in ("ERROR", "EXPIRED"):
+            raise SystemExit(f"Instagram processing ended with status {status}")
+        time.sleep(15)
+    else:
+        raise SystemExit("Instagram processing timed out")
+
+    # One attempt only: retrying a publish can create duplicate posts.
+    result = call("publish", "POST", f"{GRAPH}/{user}/media_publish", headers=auth,
+                  timeout=120, data={"creation_id": container})
+    print(f"Instagram Reel published, media id {result['id']}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
