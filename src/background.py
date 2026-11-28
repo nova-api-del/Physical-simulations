@@ -51,11 +51,11 @@ def _palette(rng, scheme, dark):
     else:                          # sunset: a walk around the wheel
         accent, other, rest = h + side * rad(50), h + side * rad(110), h - side * rad(40)
     rest = other if rest is None else rest
-    if dark:
-        spec = [(rng.uniform(0.42, 0.50), rng.uniform(0.11, 0.17), h),
-                (rng.uniform(0.54, 0.60), rng.uniform(0.15, 0.21), accent),
-                (rng.uniform(0.32, 0.42), rng.uniform(0.08, 0.14), other),
-                (rng.uniform(0.22, 0.30), rng.uniform(0.04, 0.09), rest)]
+    if dark:  # close to black, with one dim colour glowing through
+        spec = [(rng.uniform(0.15, 0.20), rng.uniform(0.035, 0.065), h),
+                (rng.uniform(0.24, 0.31), rng.uniform(0.070, 0.115), accent),
+                (rng.uniform(0.11, 0.15), rng.uniform(0.025, 0.050), other),
+                (rng.uniform(0.06, 0.10), rng.uniform(0.005, 0.022), rest)]
     else:
         spec = [(rng.uniform(0.80, 0.86), rng.uniform(0.09, 0.14), h),
                 (rng.uniform(0.71, 0.77), rng.uniform(0.14, 0.19), accent),
@@ -146,7 +146,7 @@ def _points(rng, nrng, style, W, H):
 
 def make_background(W, H, rng, nrng):
     """Return (H x W x 3 float32 picture, info). `info` describes what was drawn."""
-    dark = rng.random() < 0.2
+    dark = rng.random() < 0.9  # mostly near-black, now and then a pale scene
     style = rng.choice(MESHES)
     scheme = rng.choice(SCHEMES)
     layout = rng.choice(LAYOUTS)
@@ -188,9 +188,9 @@ def make_background(W, H, rng, nrng):
     a = rng.uniform(0, math.tau)
     light = normal[:, 0] * math.cos(a) + normal[:, 1] * math.sin(a)
     light = np.clip(light / (light.std() + 1e-9), -2, 2) / 2
-    lab[:, 0] += light * relief + nrng.normal(0, 0.008, len(lab))
+    lab[:, 0] += (light * relief + nrng.normal(0, 0.008, len(lab))) * (0.7 if dark else 1.0)
     # keep the rings readable on every facet
-    lab[:, 0] = np.clip(lab[:, 0], *((0.18, 0.62) if dark else (0.60, 0.975)))
+    lab[:, 0] = np.clip(lab[:, 0], *((0.07, 0.34) if dark else (0.60, 0.975)))
     rgb = np.rint(to_rgb(lab)).astype(int)
 
     scale = 2  # draw large, then shrink: clean edges
