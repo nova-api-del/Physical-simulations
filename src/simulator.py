@@ -19,7 +19,7 @@ rng = random.Random(SEED)
 nrng = np.random.default_rng(SEED)
 
 MODE = os.getenv("MODE") or rng.choice(["solo", "duel"])
-N = rng.randrange(260, 421, 10)
+N = rng.randrange(190, 311, 10)
 LIMIT = rng.choice([35, 40, 45])
 TARGET = LIMIT * rng.uniform(0.74, 1.07)  # above 1.0 means the clock may win
 TWIST = rng.choice([-1, 1]) * rng.uniform(0.035, 0.060)  # gap offset per ring (rad)
@@ -51,7 +51,7 @@ STOPS = []
 for n in range(3):
     h = ink_hue + n * art.uniform(0.5, 1.2)
     if LOOK["dark"]:
-        lab = (art.uniform(0.93, 0.98), art.uniform(0.01, 0.06), h)
+        lab = (art.uniform(0.68, 0.75), art.uniform(0.07, 0.11), h)
     elif black_ink:
         lab = (art.uniform(0.08, 0.16), 0.01, h)
     else:
@@ -68,8 +68,8 @@ NAMES_COLORS = [(HUES[n][0], hsv(HUES[n][1], 0.85 if HUES[n][0] != "BLUE" else 0
                 for n in (i, j)]
 
 CX, CY = W / 2, H / 2
-SPACING = 11 * K
-HALF_LINE = 3.0 * K
+SPACING = 15 * K
+HALF_LINE = 4.6 * K
 R_MIN = 170 * K
 BALL_R = 26 * K
 GRAVITY = 0.55 * K
@@ -195,7 +195,7 @@ def step(now):
     for _ in range(sub):
         rot += SPIN / sub
         # the whole spiral keeps closing in around the balls
-        wall_speed = min((r_in - R_MIN) * 0.022, 7 * K)
+        wall_speed = min((r_in - R_MIN) * 0.032, 10 * K)
         r_in -= wall_speed / sub
         for b in balls:
             b.v[1] += GRAVITY / sub
