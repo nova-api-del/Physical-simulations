@@ -47,6 +47,7 @@ jobs:
             metadata.json
           retention-days: 7
       - name: Publish to YouTube
+        id: youtube
         if: github.event_name == 'schedule' || inputs.publish
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
@@ -55,6 +56,7 @@ jobs:
           YOUTUBE_PRIVACY: ${{ inputs.privacy }}
         run: python src/publish_youtube.py
       - name: Publish to Instagram
+        id: instagram
         # runs even if YouTube failed; Instagram has no private test mode
         if: >-
           !cancelled() && steps.generate.outcome == 'success' &&
@@ -63,3 +65,20 @@ jobs:
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
         run: python src/publish_instagram.py
+      - name: Notify on Telegram
+        if: always()
+        continue-on-error: true  # a notice problem must not mark a good publish as failed
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GENERATE_OUTCOME: ${{ steps.generate.outcome }}
+          YT_OUTCOME: ${{ steps.youtube.outcome }}
+          YT_URL: ${{ steps.youtube.outputs.url }}
+          YT_PRIVACY: ${{ steps.youtube.outputs.privacy }}
+          YT_ERROR: ${{ steps.youtube.outputs.error }}
+          IG_OUTCOME: ${{ steps.instagram.outcome }}
+          IG_URL: ${{ steps.instagram.outputs.url }}
+          IG_ID: ${{ steps.instagram.outputs.media_id }}
+          IG_ERROR: ${{ steps.instagram.outputs.error }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 src/notify_telegram.py

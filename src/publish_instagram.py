@@ -6,6 +6,7 @@ from the environment and are never printed; if missing, publishing is skipped.
 import json, os, sys, time
 from pathlib import Path
 import requests
+from report import report, run
 
 VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -62,7 +63,15 @@ def main():
     result = call("publish", "POST", f"{GRAPH}/{user}/media_publish", headers=auth,
                   timeout=120, data={"creation_id": container})
     print(f"Instagram Reel published, media id {result['id']}")
+    report(media_id=result["id"])
+    try:  # the link is only for the notice; the Reel is already published
+        link = call("link", "GET", f"{GRAPH}/{result['id']}", headers=auth, timeout=60,
+                    params={"fields": "permalink"}).get("permalink")
+        if link:
+            report(url=link)
+    except SystemExit as e:
+        print(e)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(main))

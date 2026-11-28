@@ -6,6 +6,7 @@ the script skips publishing and exits successfully.
 import json, os, sys
 from pathlib import Path
 import requests
+from report import report, run
 
 NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -61,8 +62,10 @@ def main():
         fail("upload", r)
     result = r.json()
     status = result.get("status", {}).get("privacyStatus")
-    print(f"Published: https://youtube.com/shorts/{result['id']} (privacy: {status})")
+    url = f"https://youtube.com/shorts/{result['id']}"
+    print(f"Published: {url} (privacy: {status})")
+    report(url=url, privacy=status)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(main))

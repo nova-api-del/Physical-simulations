@@ -46,3 +46,16 @@ Actions ← Ball Escape - Generate and Publish ← Run workflow، واختر `pr
 - `src/publish_youtube.py` — الرفع على يوتيوب
 - `src/publish_instagram.py` — النشر على انستقرام
 - `src/publish_metricool.py` — قديم، لم يعد مستخدماً بسير العمل
+
+## إشعارات تلگرام (اختياري)
+
+يوصلك إشعار بعد كل تشغيلة: انتشر، أو فشل وليش، مع الرابط.
+
+1. بتلگرام افتح `@BotFather` وأرسل `/newbot` وانسخ التوكن.
+2. افتح البوت الجديد واضغط **Start** وأرسله أي رسالة.
+3. افتح بالمتصفح `https://api.telegram.org/bot<TOKEN>/getUpdates` (بدل `<TOKEN>` بالتوكن) وانسخ الرقم الموجود بعد `"chat":{"id":`.
+4. بـ GitHub: Settings ← Secrets and variables ← Actions ضيف `TELEGRAM_BOT_TOKEN` و `TELEGRAM_CHAT_ID`.
+5. للتجربة: Actions ← Run workflow وشيل علامة publish، فيوصلك إشعار "مقطع بدون نشر".
+
+ملف الكود: `src/notify_telegram.py`.
+
