@@ -11,6 +11,10 @@ on:
         type: choice
         options: [public, unlisted, private]
         default: public
+      test_error:
+        description: "Test the error notice (fails on purpose, publishes nothing)"
+        type: boolean
+        default: false
   schedule:
     # 13:30 and 20:30 Iraq time (UTC+3)
     - cron: "30 10,17 * * *"
@@ -23,22 +27,35 @@ jobs:
   generate-and-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"  # keep log lines in order for the error notice
     steps:
+      # each step keeps a log in logs/ so a failure can be explained on Telegram
       - uses: actions/checkout@v4
+        id: checkout
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: "3.11"
           cache: pip
       - name: Install FFmpeg and fonts
+        id: ffmpeg
+        shell: bash  # stops on the first failure, including inside a pipe
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          mkdir -p logs
+          { sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core; } 2>&1 | tee logs/ffmpeg.log
       - name: Install Python packages
-        run: pip install -r requirements.txt
+        id: packages
+        shell: bash
+        run: pip install -r requirements.txt 2>&1 | tee logs/packages.log
       - name: Generate video
         id: generate
-        run: python src/simulator.py
+        shell: bash
+        env:
+          SEED: ${{ inputs.test_error && 'test-error' || '' }}  # not a number: fails on purpose
+        run: python src/simulator.py 2>&1 | tee logs/generate.log
       - name: Save video artifact
+        id: artifact
         uses: actions/upload-artifact@v4
         with:
           name: ball-escape-${{ github.run_number }}
@@ -54,7 +71,8 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY: ${{ inputs.privacy }}
-        run: python src/publish_youtube.py
+        shell: bash
+        run: python src/publish_youtube.py 2>&1 | tee logs/youtube.log
       - name: Publish to Instagram
         id: instagram
         # runs even if YouTube failed; Instagram has no private test mode
@@ -64,21 +82,23 @@ jobs:
         env:
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
-        run: python src/publish_instagram.py
+        shell: bash
+        run: python src/publish_instagram.py 2>&1 | tee logs/instagram.log
       - name: Notify on Telegram
         if: always()
         continue-on-error: true  # a notice problem must not mark a good publish as failed
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          GENERATE_OUTCOME: ${{ steps.generate.outcome }}
-          YT_OUTCOME: ${{ steps.youtube.outcome }}
-          YT_URL: ${{ steps.youtube.outputs.url }}
-          YT_PRIVACY: ${{ steps.youtube.outputs.privacy }}
-          YT_ERROR: ${{ steps.youtube.outputs.error }}
-          IG_OUTCOME: ${{ steps.instagram.outcome }}
-          IG_URL: ${{ steps.instagram.outputs.url }}
-          IG_ID: ${{ steps.instagram.outputs.media_id }}
-          IG_ERROR: ${{ steps.instagram.outputs.error }}
+          STEPS: ${{ toJSON(steps) }}
+          JOB_STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python3 src/notify_telegram.py
+        shell: bash
+        run: |
+          if [ -f src/notify_telegram.py ]; then
+            python3 src/notify_telegram.py
+          elif [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl -sS --fail "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+              --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+              --data-urlencode "text=❌ فشلت التشغيلة بخطوة سحب الكود من GitHub. التفاصيل: $RUN_URL" > /dev/null
+          fi

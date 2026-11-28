@@ -6,7 +6,7 @@ from the environment and are never printed; if missing, publishing is skipped.
 import json, os, sys, time
 from pathlib import Path
 import requests
-from report import report, run
+from report import report, scrub
 
 VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -18,11 +18,13 @@ def call(stage, method, url, **kwargs):
         r = requests.request(method, url, **kwargs)
         data = r.json()
     except (requests.RequestException, ValueError) as e:
-        # the exception text may contain request details, so only name its type
-        raise SystemExit(f"Instagram {stage} failed: {type(e).__name__}")
+        raise SystemExit(scrub(f"Instagram {stage} failed: {type(e).__name__}: {e}"))
     if not r.ok or "error" in data:
         err = data.get("error") or data.get("debug_info") or {}
-        raise SystemExit(f"Instagram {stage} failed: HTTP {r.status_code}: {err.get('message')}")
+        detail = " | ".join(f"{k} {err[k]}" for k in
+                            ("type", "code", "error_subcode", "error_user_msg") if err.get(k))
+        raise SystemExit(scrub(
+            f"Instagram {stage} failed: HTTP {r.status_code}: {err.get('message')} {detail}"))
     return data
 
 
@@ -49,12 +51,14 @@ def main():
              headers={**auth, "offset": "0", "file_size": str(video.stat().st_size)})
 
     for _ in range(40):  # up to 10 minutes of processing
-        status = call("status", "GET", f"{GRAPH}/{container}", headers=auth, timeout=60,
-                      params={"fields": "status_code"}).get("status_code")
+        state = call("status", "GET", f"{GRAPH}/{container}", headers=auth, timeout=60,
+                     params={"fields": "status_code,status"})
+        status = state.get("status_code")
         if status == "FINISHED":
             break
         if status in ("ERROR", "EXPIRED"):
-            raise SystemExit(f"Instagram processing ended with status {status}")
+            raise SystemExit(scrub(f"Instagram processing ended with status {status}: "
+                                   f"{state.get('status')}"))
         time.sleep(15)
     else:
         raise SystemExit("Instagram processing timed out")
@@ -74,4 +78,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(run(main))
+    sys.exit(main())

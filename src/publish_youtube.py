@@ -6,7 +6,7 @@ the script skips publishing and exits successfully.
 import json, os, sys
 from pathlib import Path
 import requests
-from report import report, run
+from report import report, scrub
 
 NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -15,13 +15,16 @@ UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 
 def fail(stage, response):
     try:
-        error = response.json().get("error")
+        data = response.json()
+        error = data.get("error")
         if isinstance(error, dict):
             reasons = [e.get("reason") for e in error.get("errors", [])]
-            error = f"{error.get('message')} {reasons}"
+            error = f"{error.get('message')} {reasons} {error.get('status', '')}"
+        elif data.get("error_description"):  # the sign-in service answers this way
+            error = f"{error}: {data['error_description']}"
     except ValueError:
-        error = "no JSON body"
-    raise SystemExit(f"YouTube {stage} failed: HTTP {response.status_code}: {error}")
+        error = "no JSON body: " + response.text[:500]
+    raise SystemExit(scrub(f"YouTube {stage} failed: HTTP {response.status_code}: {error}"))
 
 
 def main():
@@ -68,4 +71,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(run(main))
+    sys.exit(main())
