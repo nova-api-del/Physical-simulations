@@ -42,6 +42,7 @@ Actions ← Ball Escape - Generate and Publish ← Run workflow، واختر `pr
 
 ## الملفات
 - `src/simulator.py` — المحاكاة والصوت والعنوان
+- `src/background.py` — خلفيات المثلثات الملونة (تتغير بكل مقطع)
 - `src/publish_youtube.py` — الرفع على يوتيوب
 - `src/publish_instagram.py` — النشر على انستقرام
 - `src/publish_metricool.py` — قديم، لم يعد مستخدماً بسير العمل

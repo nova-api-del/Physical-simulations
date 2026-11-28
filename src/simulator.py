@@ -7,6 +7,7 @@ import colorsys, json, math, os, random, subprocess, wave
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from background import make_background, to_rgb
 
 W = int(os.getenv("OUT_W") or 1080)
 H = W * 16 // 9
@@ -32,7 +33,7 @@ def hsv(h, s, v):
 
 
 def bright(h, s):
-    """A vivid colour that stays readable on the dark background."""
+    """A vivid ball colour; it is drawn with a dark outline."""
     c = np.array(hsv(h, s, 1.0), np.float64)
     lum = float(c @ (0.2126, 0.7152, 0.0722)) / 255
     if lum < 0.45:  # deep blues and violets: lift toward white
@@ -40,15 +41,23 @@ def bright(h, s):
     return tuple(int(x) for x in c)
 
 
-# Every run invents its own colours.
-base_hue = rng.random()
-bg_hue = base_hue + rng.uniform(0.35, 0.65)
-bg_sat = rng.uniform(0.45, 0.8)
-BG_IN = hsv(bg_hue, bg_sat, rng.uniform(0.18, 0.30))
-BG_OUT = hsv(bg_hue + rng.uniform(-0.06, 0.06), bg_sat, rng.uniform(0.03, 0.08))
-hue_step = rng.choice([-1, 1]) * rng.uniform(0.07, 0.24)
-STOPS = [bright(base_hue + i * hue_step, rng.uniform(0.45, 0.85)) for i in range(3)]
-SOLO_COLOR = (255, 255, 255) if rng.random() < 0.3 else bright(rng.random(), rng.uniform(0.25, 0.75))
+# Colours come from their own generator, so the look never disturbs the physics.
+art = random.Random(SEED ^ 0xA57)
+BG, LOOK = make_background(W, H, art, np.random.default_rng(SEED ^ 0xA57))
+# Rings and dust: coloured near-black ink on pale scenes, near-white on deep ones.
+ink_hue = LOOK["hue"] + art.uniform(math.pi * 0.6, math.pi * 1.4)
+black_ink = art.random() < 0.5
+STOPS = []
+for n in range(3):
+    h = ink_hue + n * art.uniform(0.5, 1.2)
+    if LOOK["dark"]:
+        lab = (art.uniform(0.93, 0.98), art.uniform(0.01, 0.06), h)
+    elif black_ink:
+        lab = (art.uniform(0.08, 0.16), 0.01, h)
+    else:
+        lab = (art.uniform(0.18, 0.32), art.uniform(0.07, 0.13), h)
+    STOPS.append(tuple(to_rgb([lab[0], lab[1] * math.cos(lab[2]), lab[1] * math.sin(lab[2])])))
+SOLO_COLOR = (255, 255, 255) if art.random() < 0.4 else bright(art.random(), art.uniform(0.8, 1.0))
 
 # Duel balls are named after their colour, so the two are kept far apart.
 HUES = [("RED", 0.99), ("ORANGE", 0.07), ("YELLOW", 0.15), ("LIME", 0.24), ("GREEN", 0.37),
@@ -69,12 +78,6 @@ GRAVITY = 0.55 * K
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 RAD = np.hypot(xx - CX, yy - CY)
 THETA = np.arctan2(yy - CY, xx - CX)
-glow = np.clip(1 - RAD / (H * 0.55), 0, 1)[..., None] ** 1.4
-BG = (np.array(BG_OUT, np.float32) + (np.array(BG_IN, np.float32) - BG_OUT) * glow)
-for _ in range(220):  # faint star field
-    x, y = rng.randrange(1, W - 1), rng.randrange(1, H - 1)
-    BG[y - 1:y + 1, x - 1:x + 1] += rng.uniform(15, 70)
-BG = np.clip(BG, 0, 255).astype(np.float32)
 
 t = np.linspace(0, 1, N)
 RING_COL = np.stack([np.interp(t, np.linspace(0, 1, len(STOPS)), [c[i] for c in STOPS])
@@ -371,6 +374,7 @@ def metadata(seconds):
         "description": f"{ask}\n\nAn original physics simulation.\n#shorts #satisfying #physics #simulation",
         "tags": ["satisfying", "physics", "simulation", "bouncing ball", "shorts"],
         "mode": MODE, "rings": N, "limit": LIMIT, "seed": SEED,
+        "background": {k: v for k, v in LOOK.items() if k != "hue"},
         "duration_seconds": round(seconds, 2), "width": W, "height": H, "fps": FPS,
     }
 
