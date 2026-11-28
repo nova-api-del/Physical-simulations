@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>youtube-playingball — Privacy Policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 16px;color:#1c1c22;background:#fff}a{color:#1a56db}code{overflow-wrap:anywhere}nav{margin-top:2.5rem;font-size:.9rem}</style>
+</head><body>
+<h1>youtube-playingball — Privacy Policy</h1>
+<p>Last updated: 28 November 2026</p>
+<p>youtube-playingball is a personal tool used by its owner to upload videos to the owner's own YouTube channel.
+It uses YouTube API Services.</p>
+<h2>What it accesses</h2>
+<p>It requests one Google permission, <code>https://www.googleapis.com/auth/youtube.upload</code>,
+and uses it only to upload videos the tool created, with their title, description, tags and
+visibility setting.</p>
+<h2>What it stores</h2>
+<ul>
+<li>The OAuth client ID, client secret and refresh token are stored as encrypted GitHub Actions secrets.</li>
+<li>Short-lived access tokens are held in memory only while an upload runs.</li>
+<li>The uploaded video's link and visibility are written to the workflow run log, and the generated
+video file is kept as a run artifact for 7 days. The repository is public, so other people may be
+able to see these.</li>
+</ul>
+<h2>Sharing</h2>
+<p>No data from Google accounts is sold, used for advertising, or shared with third parties. Credentials
+are sent to Google to sign in and upload, and are handled by GitHub, which runs the tool. The tool does
+not collect data from visitors or other users and sets no cookies. These pages are hosted on GitHub Pages,
+and GitHub may log visits under the
+<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+<p>Use of information received from Google APIs follows the
+<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+including its Limited Use requirements. See also the
+<a href="https://policies.google.com/privacy">Google Privacy Policy</a> and the
+<a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</p>
+<h2>Removing access</h2>
+<p>Access can be revoked at any time at
+<a href="https://myaccount.google.com/permissions">Google account permissions</a>. Stored credentials are
+removed by deleting the secrets from the repository settings.</p>
+<h2>Contact</h2>
+<p><a href="https://github.com/nova-api-del/Physical-simulations/issues">Open an issue in the repository</a>.</p>
+<nav><a href="index.html">Home</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></nav>
+</body></html>
