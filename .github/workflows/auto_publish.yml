@@ -90,10 +90,9 @@ jobs:
           !cancelled() && steps.generate.outcome == 'success' &&
           (github.event_name == 'schedule' || (inputs.publish && inputs.privacy == 'public'))
         env:
-          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
-          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
         shell: bash
-        run: python src/publish_instagram.py 2>&1 | tee logs/instagram.log
+        run: python src/publish_instagram_buffer.py 2>&1 | tee logs/instagram.log
       - name: Notify on Telegram
         if: always()
         continue-on-error: true  # a notice problem must not mark a good publish as failed
