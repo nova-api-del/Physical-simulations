@@ -124,7 +124,7 @@ def main():
                 "text": caption[:2200],
                 "channelId": channel["id"],
                 "schedulingType": "automatic",
-                "mode": "addToQueue",
+                "mode": "shareNow",
                 "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": 1000}}}],
                 "metadata": {"tiktok": {"isAiGenerated": False}},
             }
@@ -138,7 +138,7 @@ def main():
             + json.dumps(action, ensure_ascii=False)[:1000]
         )
     print(
-        "TikTok video added to Buffer queue: "
+        "TikTok immediate publish request accepted by Buffer: "
         f"post_id={post.get('id')} channel={channel.get('name')} dueAt={post.get('dueAt')}"
     )
 
