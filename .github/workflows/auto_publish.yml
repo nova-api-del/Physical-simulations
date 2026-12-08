@@ -16,8 +16,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # 13:30 and 20:30 Iraq time (UTC+3)
-    - cron: "30 10,17 * * *"
+    # 09:30, 13:30, 17:30 and 20:30 Iraq time (UTC+3)
+    - cron: "30 6,10,14,17 * * *"
 permissions:
   contents: read
 concurrency:
