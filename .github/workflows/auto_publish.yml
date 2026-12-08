@@ -73,6 +73,16 @@ jobs:
           YOUTUBE_PRIVACY: ${{ inputs.privacy }}
         shell: bash
         run: python src/publish_youtube.py 2>&1 | tee logs/youtube.log
+      - name: Publish to TikTok via Buffer
+        id: tiktok_buffer
+        # Additive only: keeps the existing YouTube and Instagram publishing steps unchanged.
+        if: >-
+          !cancelled() && steps.generate.outcome == 'success' &&
+          (github.event_name == 'schedule' || (inputs.publish && inputs.privacy == 'public'))
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        shell: bash
+        run: python src/publish_tiktok_buffer.py 2>&1 | tee logs/tiktok_buffer.log
       - name: Publish to Instagram
         id: instagram
         # runs even if YouTube failed; Instagram has no private test mode
