@@ -63,12 +63,21 @@ jobs:
             output.mp4
             metadata.json
           retention-days: 7
-      - name: Publish immediately to YouTube, TikTok and Instagram via Buffer
+      - name: Publish to YouTube directly
+        id: youtube
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'public' }}
+        shell: bash
+        run: python src/publish_youtube.py 2>&1 | tee logs/youtube.log
+      - name: Publish immediately to Instagram, TikTok and X via Buffer
         id: buffer_publish
         if: github.event_name == 'schedule' || inputs.publish
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'public' }}
         shell: bash
         run: python src/publish_all_buffer.py 2>&1 | tee logs/buffer_publish.log
       - name: Notify on Telegram
