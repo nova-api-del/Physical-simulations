@@ -22,30 +22,17 @@ STEP_NAMES = {
 
 # (steps it applies to, text to look for in the log, cause and fix)
 HINTS = (
-    ("youtube", r"has not been used in project|accessNotConfigured|SERVICE_DISABLED",
-     "YouTube Data API مو مفعّلة بمشروع Google. افتح الرابط الموجود بنص الخطأ واضغط Enable."),
-    ("youtube", r"invalid_grant",
-     "توكن يوتيوب انتهى أو انلغى. طلّع Refresh token جديد من OAuth Playground وحدّث السر "
-     "YOUTUBE_REFRESH_TOKEN، وتأكد إن التطبيق In production."),
-    ("youtube", r"invalid_client|unauthorized_client",
-     "YOUTUBE_CLIENT_ID أو YOUTUBE_CLIENT_SECRET غلط، أو مو لنفس العميل الي طلع منه التوكن."),
-    ("youtube", r"quotaExceeded|uploadLimitExceeded|rateLimitExceeded",
-     "وصلت حد الرفع المسموح. انتظر 24 ساعة."),
-    ("youtube", r"youtubeSignupRequired",
-     "حساب Google الي طلع منه التوكن ما بيه قناة يوتيوب."),
-    ("youtube", r"insufficientPermissions|insufficient authentication scopes",
-     "التوكن ما بيه صلاحية الرفع. طلّعه من جديد بنطاق youtube.upload."),
-    ("youtube", r"invalidTitle|invalidDescription|invalidTags",
-     "يوتيوب رفض عنوان المقطع أو وصفه أو الوسوم."),
-    ("instagram", r"(?i)access token|session has expired|code 190",
-     "توكن انستقرام انتهى أو غلط. حدّث السر INSTAGRAM_ACCESS_TOKEN."),
-    ("instagram", r"(?i)permission",
-     "توكن انستقرام ما بيه صلاحية النشر (instagram_content_publish)."),
-    ("instagram", r"processing ended|processing timed out",
-     "انستقرام ما كدر يعالج الفيديو."),
-    ("youtube instagram", r"ConnectionError|Timeout|timed out|HTTP 5\d\d",
-     "انقطاع اتصال أو خلل مؤقت. تأكد من القناة قبل ما تعيد التشغيل حتى لا يتكرر المقطع."),
-    ("*", r"No space left", "امتلأت مساحة السيرفر."),
+    ("buffer_publish", r"HTTP 401|Unauthorized|invalid token",
+     "مفتاح Buffer غير صحيح أو انتهت صلاحيته. أنشئ API key جديداً وحدّث BUFFER_API_KEY في GitHub Secrets."),
+    ("buffer_publish", r"HTTP 429|rate limit|usage limit",
+     "وصلت إلى حد طلبات Buffer. راجع حدود API وانتظر تجددها قبل إعادة المحاولة."),
+    ("buffer_publish", r"personal profile|Creator or Business",
+     "حساب Instagram شخصي؛ حوّله إلى Creator أو Business حتى يسمح Buffer بالنشر التلقائي."),
+    ("buffer_publish", r"disconnected|locked|not connected",
+     "إحدى القنوات مفصولة أو مقفلة في Buffer. أعد ربطها أو تحقق من حالة الاشتراك."),
+    ("buffer_publish", r"processing|asset is not ready",
+     "Buffer لم يجهّز ملف الفيديو بعد. راجع سجل الرفع ثم أعد المحاولة بحذر لتجنب التكرار."),
+    ("*", r"No space left", "امتلأت مساحة بيئة التشغيل."),
     ("*", r"ModuleNotFoundError|No matching distribution",
      "مكتبة بايثون ما تنصبت أو ناقصة من requirements.txt."),
     ("ffmpeg packages python", r".",
@@ -128,8 +115,8 @@ def message():
     for step in earlier:
         parts.append(failure(step, max(500, 2200 // max(1, len(earlier)))))
 
-    body = "\\n\\n".join(parts)
-    tail = "\\n\\nالتفاصيل: " + env("RUN_URL") if env("RUN_URL") else ""
+    body = "\n\n".join(parts)
+    tail = "\n\nالتفاصيل: " + env("RUN_URL") if env("RUN_URL") else ""
     if len(body) + len(tail) > LIMIT:
         body = body[:LIMIT - len(tail) - 1] + "…"
     return body + tail
