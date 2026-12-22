@@ -1,38 +1,49 @@
 # Ball Escape Auto Shorts
 
-يصنع فيديو Short عمودي (1080×1920) لكرة تكسر حلقات حلزونية، بصوت مولّد، ثم يرسل الفيديو تلقائياً عبر Buffer إلى القنوات الثلاث: YouTube وTikTok وInstagram.
+ينشئ المشروع فيديو Short عمودياً (1080×1920) لمحاكاة الكرة والحلقات، ثم ينشر الفيديو نفسه على أربع وجهات:
 
-## النشر التلقائي
+- YouTube Shorts: نشر مباشر من GitHub Actions باستخدام YouTube Data API وOAuth الخاصين بك.
+- Instagram Reels: نشر فوري عبر Buffer.
+- TikTok: نشر فوري عبر Buffer.
+- X (Twitter): نشر فوري عبر Buffer.
+
+## الجدولة
 
 - يعمل GitHub Actions 12 مرة يومياً، كل ساعتين.
-- المواعيد بتوقيت العراق (UTC+3): 00:30، 02:30، 04:30، 06:30، 08:30، 10:30، 12:30، 14:30، 16:30، 18:30، 20:30، 22:30.
-- بعد إنشاء كل فيديو، يطلب المشروع من Buffer نشره فوراً عبر shareNow، وليس إضافته إلى طابور المواعيد.
-- قبول Buffer لطلب النشر لا يعني أن المنصة أنهت النشر في نفس الثانية؛ قد تستغرق المعالجة بعض الوقت، وقد ترفض المنصة المنشور لأسباب تخص الحساب أو المحتوى.
-- لا يشغّل المشروع نشر المنصات الثلاث إذا لم يجد قناة واحدة متصلة لكل من YouTube وTikTok وInstagram في أول منظمة Buffer، أو إذا كانت إحدى القنوات مفصولة/مقفلة.
-- حساب Instagram الشخصي لا يدعم النشر التلقائي؛ يجب أن يكون Creator أو Business.
+- بتوقيت العراق (UTC+3): 00:30، 02:30، 04:30، 06:30، 08:30، 10:30، 12:30، 14:30، 16:30، 18:30، 20:30، 22:30.
+- بعد إنشاء الفيديو، ينفذ خطوة YouTube المباشرة وخطوة Buffer للمنصات الثلاث. خطوة Buffer تستمر حتى لو فشل نشر YouTube، ما دام إنشاء الفيديو نجح.
+- Buffer يستخدم وضع shareNow لطلب النشر الفوري، وليس الإضافة إلى جدول المواعيد. قد يستغرق ظهور المنشور وقت معالجة، وقبول الطلب لا يعني اكتمال النشر على المنصة.
 
-## الإعداد المطلوب مرة واحدة
+## الأسرار المطلوبة في GitHub
 
-1. في Buffer اربط قنوات YouTube وTikTok وInstagram الثلاث.
-2. تأكد أن Instagram من نوع Creator أو Business، وليس Personal.
-3. من إعدادات Buffer API أنشئ API key بصلاحية رفع الأصول والنشر.
-4. في GitHub افتح Settings → Secrets and variables → Actions وأضف:
-   - BUFFER_API_KEY
-5. لا تضع المفتاح داخل الملفات أو ترسله في المحادثات.
+من Settings → Secrets and variables → Actions:
 
-لم يعد سير العمل يستخدم مفاتيح YouTube OAuth أو Instagram Graph API؛ النشر للمنصات الثلاث يمر عبر Buffer.
+### YouTube المباشر
+- YOUTUBE_CLIENT_ID
+- YOUTUBE_CLIENT_SECRET
+- YOUTUBE_REFRESH_TOKEN
 
-## تشغيل يدوي
+### Buffer (Instagram + TikTok + X)
+- BUFFER_API_KEY
+
+لا تضع أي مفتاح داخل ملفات المشروع أو في المحادثات.
+
+## إعداد Buffer
+
+اربط حسابات Instagram وTikTok وX (Twitter) داخل منظمة Buffer نفسها، وتأكد أنها متصلة وغير مقفلة. Instagram يجب أن يكون Creator أو Business للنشر التلقائي، وليس حساباً شخصياً.
+
+## التشغيل اليدوي
 
 Actions → Ball Escape - Generate and Publish → Run workflow.
-- اترك publish مفعّلاً للنشر الفوري على القنوات الثلاث.
-- أزل علامة publish إذا أردت إنشاء الفيديو وحفظه كـ Artifact فقط دون نشر.
+- اترك publish مفعّلاً للنشر على YouTube مباشرة وعلى القنوات الثلاث عبر Buffer.
+- أزل علامة publish إذا أردت إنشاء الفيديو وحفظه دون نشر.
 
 ## الملفات
 
-- src/simulator.py — إنشاء المحاكاة والفيديو والصوت والبيانات الوصفية.
-- src/publish_all_buffer.py — رفع الفيديو إلى Buffer وإرسال طلب نشر فوري إلى القنوات الثلاث.
-- .github/workflows/auto_publish.yml — الجدولة 12 مرة يومياً وتشغيل الإنشاء والنشر.
-- src/notify_telegram.py — إشعارات اختيارية عن نتيجة التشغيل.
+- src/simulator.py — إنشاء الفيديو.
+- src/publish_youtube.py — النشر المباشر إلى YouTube.
+- src/publish_all_buffer.py — النشر الفوري إلى Instagram وTikTok وX عبر Buffer.
+- .github/workflows/auto_publish.yml — الجدولة 12 مرة يومياً.
+- src/notify_telegram.py — إشعارات نتيجة التشغيل.
 
-يُحفظ الفيديو كـ Artifact لمدة 7 أيام حتى لو فشل النشر.
+يُحفظ الفيديو كـ Artifact لمدة 7 أيام.
