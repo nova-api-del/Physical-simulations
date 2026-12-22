@@ -75,7 +75,9 @@ jobs:
         run: python src/publish_youtube.py 2>&1 | tee logs/youtube.log
       - name: Publish immediately to Instagram, TikTok and X via Buffer
         id: buffer_publish
-        if: github.event_name == 'schedule' || inputs.publish
+        if: >-
+          always() && steps.generate.outcome == 'success' &&
+          (github.event_name == 'schedule' || inputs.publish)
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
         shell: bash
