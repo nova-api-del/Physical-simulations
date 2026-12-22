@@ -17,7 +17,8 @@ STEP_NAMES = {
     "packages": "تنصيب مكتبات بايثون",
     "generate": "صناعة المقطع",
     "artifact": "حفظ المقطع بـ GitHub",
-    "buffer_publish": "النشر الفوري عبر Buffer على المنصات الثلاث",
+    "youtube": "النشر المباشر على يوتيوب",
+    "buffer_publish": "النشر الفوري عبر Buffer على Instagram وTikTok وX",
 }
 
 # (steps it applies to, text to look for in the log, cause and fix)
@@ -103,6 +104,24 @@ def message():
         parts = ["🎬 أُنشئ الفيديو وحُفظ كـ Artifact دون نشر."]
     else:
         parts = ["⚠️ حالة النشر عبر Buffer غير معروفة."]
+
+    yt_state = steps.get("youtube", {}).get("outcome")
+    if made:
+        if yt_state == "success":
+            parts.append("✅ YouTube: تم قبول الرفع المباشر.")
+        elif yt_state == "failure":
+            parts.append("❌ YouTube: فشل الرفع المباشر.")
+            parts.append(failure("youtube", 1000))
+        else:
+            parts.append("⚪ YouTube: لم يُنفّذ الرفع المباشر (تحقق من خيار النشر).")
+
+    if made:
+        if buffer_state == "success":
+            parts.append("✅ Buffer: قُبل طلب النشر الفوري إلى Instagram وTikTok وX.")
+        elif buffer_state == "failure":
+            parts.append("❌ Buffer: فشل نشر واحدة أو أكثر من القنوات.")
+        elif buffer_state == "skipped":
+            parts.append("⚪ Buffer: لم يُنفّذ النشر.")
 
     if made:
         try:
