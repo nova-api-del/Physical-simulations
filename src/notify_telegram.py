@@ -17,8 +17,7 @@ STEP_NAMES = {
     "packages": "تنصيب مكتبات بايثون",
     "generate": "صناعة المقطع",
     "artifact": "حفظ المقطع بـ GitHub",
-    "youtube": "النشر على يوتيوب",
-    "instagram": "النشر على انستقرام",
+    "buffer_publish": "النشر الفوري عبر Buffer على المنصات الثلاث",
 }
 
 # (steps it applies to, text to look for in the log, cause and fix)
@@ -86,62 +85,54 @@ def failure(step, room):
     return f"{block}\n\nالسبب: {explain(step, chr(10).join(lines))}\n\nنص الخطأ:\n{text}"
 
 
-def platform(label, step, blocked):
-    outcome, link = step.get("outcome"), step.get("outputs", {}).get("url", "")
-    if outcome == "failure":
-        return f"❌ {label}: فشل النشر", "failed"
-    if outcome == "success":
-        outputs = step.get("outputs", {})
-        if outputs.get("media_id") and not link:
-            link = "رقم المنشور " + outputs["media_id"]
-        if not link:
-            return f"⚪ {label}: مو مربوط (المفاتيح ما مضافة)", "off"
-        if outputs.get("privacy", "public") != "public":
-            link += f"\n(الظهور: {outputs['privacy']})"
-        return f"✅ {label}: انتشر\n{link}", "published"
-    if blocked:
-        return f"⚪ {label}: ما وصلنا للنشر", "off"
-    return f"⚪ {label}: ما انطلب النشر", "off"
-
-
 def message():
     try:
         steps = json.loads(env("STEPS") or "{}")
     except ValueError:
         steps = {}
-    failed = [s for s in STEP_NAMES if steps.get(s, {}).get("outcome") == "failure"]
-    cancelled = env("JOB_STATUS") == "cancelled"
+
     made = steps.get("generate", {}).get("outcome") == "success"
-    early = any(s not in ("youtube", "instagram") for s in failed)
-    lines = [platform(label, steps.get(step, {}), early or cancelled)
-             for label, step in (("يوتيوب", "youtube"), ("انستقرام", "instagram"))]
-    states = {state for _, state in lines}
+    buffer_state = steps.get("buffer_publish", {}).get("outcome")
+    cancelled = env("JOB_STATUS") == "cancelled"
+    earlier = [
+        name for name in ("checkout", "python", "ffmpeg", "packages", "generate", "artifact")
+        if steps.get(name, {}).get("outcome") == "failure"
+    ]
 
     if cancelled:
-        parts = ["⏱️ انلغت التشغيلة، أو تجاوزت 30 دقيقة"]
+        parts = ["⏱️ انلغت التشغيلة أو تجاوزت 30 دقيقة"]
     elif not made:
-        parts = ["❌ التشغيلة فشلت وما انصنع المقطع"]
-    elif failed or env("JOB_STATUS") == "failure":
-        parts = ["⚠️ انصنع المقطع بس صارت مشكلة"]
-    elif "published" in states:
-        parts = ["🎉 انتشر مقطع جديد"]
+        parts = ["❌ فشل إنشاء الفيديو"]
+    elif buffer_state == "success":
+        parts = [
+            "🚀 أُنشئ الفيديو وقَبِل Buffer طلب النشر الفوري للمنصات الثلاث:",
+            "YouTube • TikTok • Instagram",
+            "ملاحظة: قبول الطلب لا يؤكد اكتمال ظهوره على المنصات بعد."
+        ]
+    elif buffer_state == "failure":
+        parts = ["⚠️ أُنشئ الفيديو لكن Buffer لم يكمل طلب النشر."]
+        parts.append(failure("buffer_publish", 2200))
+    elif buffer_state == "skipped":
+        parts = ["🎬 أُنشئ الفيديو وحُفظ كـ Artifact دون نشر."]
     else:
-        parts = ["🎬 انصنع مقطع بدون نشر"]
+        parts = ["⚠️ حالة النشر عبر Buffer غير معروفة."]
+
     if made:
         try:
-            parts.append(json.loads(Path("metadata.json").read_text(encoding="utf-8"))["title"])
-        except (OSError, ValueError, KeyError):
+            title = json.loads(Path("metadata.json").read_text(encoding="utf-8")).get("title")
+            if title:
+                parts.insert(1, title)
+        except (OSError, ValueError):
             pass
-        parts += [text for text, _ in lines]
-    parts += [failure(step, 2200 // len(failed)) for step in failed]
 
-    body = "\n\n".join(parts)
-    tail = "\n\nالتفاصيل: " + env("RUN_URL") if env("RUN_URL") else ""
+    for step in earlier:
+        parts.append(failure(step, max(500, 2200 // max(1, len(earlier)))))
+
+    body = "\\n\\n".join(parts)
+    tail = "\\n\\nالتفاصيل: " + env("RUN_URL") if env("RUN_URL") else ""
     if len(body) + len(tail) > LIMIT:
         body = body[:LIMIT - len(tail) - 1] + "…"
     return body + tail
-
-
 def main():
     missing = [n for n in NAMES if not env(n)]
     if missing:
