@@ -93,8 +93,7 @@ def message():
         parts = ["❌ فشل إنشاء الفيديو"]
     elif buffer_state == "success":
         parts = [
-            "🚀 أُنشئ الفيديو وقَبِل Buffer طلب النشر الفوري للمنصات الثلاث:",
-            "YouTube • TikTok • Instagram",
+            "🎬 أُنشئ الفيديو. يجري النشر المباشر على YouTube، وطلب النشر الفوري عبر Buffer إلى Instagram وTikTok وX.",
             "ملاحظة: قبول الطلب لا يؤكد اكتمال ظهوره على المنصات بعد."
         ]
     elif buffer_state == "failure":
