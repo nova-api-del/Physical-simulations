@@ -61,7 +61,7 @@ def upload_video(session, organization_id, video):
     return asset["id"]
 
 
-def channel_post(session, channel, asset_id, meta, "public"):
+def channel_post(session, channel, asset_id, meta):
     service = (channel.get("service") or "").lower()
     title = (meta.get("title") or "Ball Escape").replace("#shorts", "").strip()[:100]
     description = (meta.get("description") or title).strip()
@@ -201,7 +201,7 @@ def main():
     for channel in selected:
         service = (channel.get("service") or "").lower()
         try:
-            channel_post(session, channel, asset_id, meta, privacy)
+            channel_post(session, channel, asset_id, meta)
         except Exception as exc:
             failures.append(f"{service}: {exc}")
             print(f"{service} FAILED: {exc}")
