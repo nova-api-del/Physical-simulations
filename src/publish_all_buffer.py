@@ -1,4 +1,4 @@
-"""Publish each generated Ball Escape video immediately to YouTube, TikTok and Instagram via Buffer."""
+"""Publish each generated Ball Escape video immediately to Instagram, TikTok and X (Twitter) via Buffer. YouTube is published separately through the direct YouTube Data API."""
 import base64
 import json
 import os
@@ -9,7 +9,7 @@ import requests
 
 API_URL = "https://api.buffer.com"
 UPLOAD_URL = "https://uploads.buffer.com/uploads"
-TARGET_SERVICES = ("youtube", "tiktok", "instagram")
+TARGET_SERVICES = ("instagram", "tiktok", "twitter")
 
 
 def gql(session, query, variables=None):
@@ -61,7 +61,7 @@ def upload_video(session, organization_id, video):
     return asset["id"]
 
 
-def channel_post(session, channel, asset_id, meta, privacy):
+def channel_post(session, channel, asset_id, meta, "public"):
     service = (channel.get("service") or "").lower()
     title = (meta.get("title") or "Ball Escape").replace("#shorts", "").strip()[:100]
     description = (meta.get("description") or title).strip()
@@ -69,19 +69,7 @@ def channel_post(session, channel, asset_id, meta, privacy):
     metadata = {}
     text = description[:2200]
 
-    if service == "youtube":
-        metadata = {
-            "youtube": {
-                "title": title,
-                "categoryId": "24",
-                "type": "short",
-                "privacy": privacy,
-                "madeForKids": False,
-                "notifySubscribers": True,
-                "isAiGenerated": False,
-            }
-        }
-    elif service == "instagram":
+    if service == "instagram":
         caption = title + ("\n\n" + description if description else "")
         text = caption[:2200]
         metadata = {
@@ -93,6 +81,9 @@ def channel_post(session, channel, asset_id, meta, privacy):
     elif service == "tiktok":
         text = description[:2200]
         metadata = {"tiktok": {"isAiGenerated": False}}
+    elif service == "twitter":
+        text = (title + " " + description).strip()[:280]
+        metadata = {"twitter": {"isAiGenerated": False}}
 
     mutation = """mutation CreateImmediateVideoPost($input: CreatePostInput!) {
       createPost(input: $input) {
@@ -141,10 +132,6 @@ def main():
         raise SystemExit("output.mp4 or metadata.json is missing.")
 
     meta = json.loads(metadata_path.read_text(encoding="utf-8"))
-    privacy = os.getenv("YOUTUBE_PRIVACY", "public").strip().lower()
-    if privacy not in ("public", "unlisted", "private"):
-        privacy = "public"
-
     session = requests.Session()
     session.headers.update({
         "Authorization": f"Bearer {api_key}",
@@ -180,7 +167,7 @@ def main():
     duplicates = [service for service, matches in targets.items() if len(matches) > 1]
     if missing or duplicates:
         raise SystemExit(
-            "Expected exactly one connected YouTube, TikTok and Instagram channel "
+            "Expected exactly one connected Instagram, TikTok and X (Twitter) channel "
             f"in Buffer organization '{organization.get('name', '')}'. "
             f"Missing: {missing or 'none'}. Duplicates: {duplicates or 'none'}. "
             "No posts were sent."
@@ -221,7 +208,7 @@ def main():
 
     if failures:
         raise SystemExit("One or more Buffer destinations failed: " + " | ".join(failures))
-    print("Buffer immediate publishing requests accepted for all three channels.")
+    print("Buffer immediate publishing requests accepted for Instagram, TikTok and X (Twitter).")
 
 
 if __name__ == "__main__":
