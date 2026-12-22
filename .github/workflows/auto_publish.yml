@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish (untick to only render a test video)"
+        description: "Publish immediately to all three Buffer channels (untick for render-only test)"
         type: boolean
         default: true
       privacy:
-        description: "YouTube visibility (Instagram posts only when public)"
+        description: "YouTube visibility"
         type: choice
         options: [public, unlisted, private]
         default: public
@@ -16,8 +16,9 @@ on:
         type: boolean
         default: false
   schedule:
-    # 06:30, 09:30, 13:30, 17:30 and 20:30 Iraq time (UTC+3)
-    - cron: "30 3,6,10,14,17 * * *"
+    # Every 2 hours: 00:30, 02:30, 04:30, 06:30, 08:30, 10:30,
+    # 12:30, 14:30, 16:30, 18:30, 20:30 and 22:30 Iraq time (UTC+3)
+    - cron: "30 1,3,5,7,9,11,13,15,17,19,21,23 * * *"
 permissions:
   contents: read
 concurrency:
@@ -28,9 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PYTHONUNBUFFERED: "1"  # keep log lines in order for the error notice
+      PYTHONUNBUFFERED: "1"
     steps:
-      # each step keeps a log in logs/ so a failure can be explained on Telegram
       - uses: actions/checkout@v4
         id: checkout
       - uses: actions/setup-python@v5
@@ -40,7 +40,7 @@ jobs:
           cache: pip
       - name: Install FFmpeg and fonts
         id: ffmpeg
-        shell: bash  # stops on the first failure, including inside a pipe
+        shell: bash
         run: |
           mkdir -p logs
           { sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core; } 2>&1 | tee logs/ffmpeg.log
@@ -52,7 +52,7 @@ jobs:
         id: generate
         shell: bash
         env:
-          SEED: ${{ inputs.test_error && 'test-error' || '' }}  # not a number: fails on purpose
+          SEED: ${{ inputs.test_error && 'test-error' || '' }}
         run: python src/simulator.py 2>&1 | tee logs/generate.log
       - name: Save video artifact
         id: artifact
@@ -63,39 +63,17 @@ jobs:
             output.mp4
             metadata.json
           retention-days: 7
-      - name: Publish to YouTube
-        id: youtube
+      - name: Publish immediately to YouTube, TikTok and Instagram via Buffer
+        id: buffer_publish
         if: github.event_name == 'schedule' || inputs.publish
         env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YOUTUBE_PRIVACY: ${{ inputs.privacy }}
-        shell: bash
-        run: python src/publish_youtube.py 2>&1 | tee logs/youtube.log
-      - name: Publish to TikTok via Buffer
-        id: tiktok_buffer
-        # Additive only: keeps the existing YouTube and Instagram publishing steps unchanged.
-        if: >-
-          !cancelled() && steps.generate.outcome == 'success' &&
-          (github.event_name == 'schedule' || (inputs.publish && inputs.privacy == 'public'))
-        env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YOUTUBE_PRIVACY: ${{ inputs.privacy || 'public' }}
         shell: bash
-        run: python src/publish_tiktok_buffer.py 2>&1 | tee logs/tiktok_buffer.log
-      - name: Publish to Instagram
-        id: instagram
-        # runs even if YouTube failed; Instagram has no private test mode
-        if: >-
-          !cancelled() && steps.generate.outcome == 'success' &&
-          (github.event_name == 'schedule' || (inputs.publish && inputs.privacy == 'public'))
-        env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-        shell: bash
-        run: python src/publish_instagram_buffer.py 2>&1 | tee logs/instagram.log
+        run: python src/publish_all_buffer.py 2>&1 | tee logs/buffer_publish.log
       - name: Notify on Telegram
         if: always()
-        continue-on-error: true  # a notice problem must not mark a good publish as failed
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -109,5 +87,5 @@ jobs:
           elif [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             curl -sS --fail "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
               --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
-              --data-urlencode "text=❌ فشلت التشغيلة بخطوة سحب الكود من GitHub. التفاصيل: $RUN_URL" > /dev/null
+              --data-urlencode "text=❌ فشلت التشغيلة. التفاصيل: $RUN_URL" > /dev/null
           fi
