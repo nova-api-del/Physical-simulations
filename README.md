@@ -1,62 +1,38 @@
 # Ball Escape Auto Shorts
 
-يصنع فيديو Short عمودي (1080×1920) لكرة تكسر حلقات حلزونية، بصوت مولّد، وينشره على يوتيوب وانستقرام.
+يصنع فيديو Short عمودي (1080×1920) لكرة تكسر حلقات حلزونية، بصوت مولّد، ثم يرسل الفيديو تلقائياً عبر Buffer إلى القنوات الثلاث: YouTube وTikTok وInstagram.
 
-- كل تشغيل مختلف: كرة واحدة أو سباق كرتين، عدد الحلقات، الوقت، ألوان مولدة عشوائياً، وشكل الحلزون.
-- النشر التلقائي: 1:30 ظهراً و8:30 مساءً بتوقيت العراق (GitHub ممكن يتأخر بالمواعيد).
-- بدون مفاتيح: يصنع الفيديو فقط ويحفظه 7 أيام ضمن التشغيل.
+## النشر التلقائي
 
-## الإعداد من الموبايل (مرة واحدة)
+- يعمل GitHub Actions 12 مرة يومياً، كل ساعتين.
+- المواعيد بتوقيت العراق (UTC+3): 00:30، 02:30، 04:30، 06:30، 08:30، 10:30، 12:30، 14:30، 16:30، 18:30، 20:30، 22:30.
+- بعد إنشاء كل فيديو، يطلب المشروع من Buffer نشره فوراً عبر shareNow، وليس إضافته إلى طابور المواعيد.
+- قبول Buffer لطلب النشر لا يعني أن المنصة أنهت النشر في نفس الثانية؛ قد تستغرق المعالجة بعض الوقت، وقد ترفض المنصة المنشور لأسباب تخص الحساب أو المحتوى.
+- لا يشغّل المشروع نشر المنصات الثلاث إذا لم يجد قناة واحدة متصلة لكل من YouTube وTikTok وInstagram في أول منظمة Buffer، أو إذا كانت إحدى القنوات مفصولة/مقفلة.
+- حساب Instagram الشخصي لا يدعم النشر التلقائي؛ يجب أن يكون Creator أو Business.
 
-1. بموقع console.cloud.google.com اختر مشروعك وفعّل **YouTube Data API v3**.
-2. بصفحة OAuth consent خلّي حالة التطبيق **In production** (بوضع Testing ينتهي التوكن بعد 7 أيام).
-3. من Credentials أنشئ **OAuth client ID** نوعه **Web application**، وأضف Redirect URI:
-   `https://developers.google.com/oauthplayground`
-4. افتح developers.google.com/oauthplayground ثم ⚙️ وفعّل **Use your own OAuth credentials** وضع الـID والـSecret.
-5. بخانة النطاق اكتب `https://www.googleapis.com/auth/youtube.upload` ثم **Authorize APIs**،
-   واختر **قناة الألعاب** (وليس قناة أخرى).
-6. اضغط **Exchange authorization code for tokens** وانسخ **Refresh token**.
-7. بالمستودع: Settings → Secrets and variables → Actions، وأضف:
-   `YOUTUBE_CLIENT_ID` و `YOUTUBE_CLIENT_SECRET` و `YOUTUBE_REFRESH_TOKEN`
+## الإعداد المطلوب مرة واحدة
 
-**لا تضع المفاتيح داخل أي ملف ولا ترسلها بمحادثة.**
+1. في Buffer اربط قنوات YouTube وTikTok وInstagram الثلاث.
+2. تأكد أن Instagram من نوع Creator أو Business، وليس Personal.
+3. من إعدادات Buffer API أنشئ API key بصلاحية رفع الأصول والنشر.
+4. في GitHub افتح Settings → Secrets and variables → Actions وأضف:
+   - BUFFER_API_KEY
+5. لا تضع المفتاح داخل الملفات أو ترسله في المحادثات.
 
-## إعداد انستقرام (مرة واحدة)
+لم يعد سير العمل يستخدم مفاتيح YouTube OAuth أو Instagram Graph API؛ النشر للمنصات الثلاث يمر عبر Buffer.
 
-1. حوّل الحساب إلى **احترافي** (Creator أو Business) واربطه بصفحة فيسبوك.
-2. في developers.facebook.com أنشئ تطبيقاً وأضف **Facebook Login for Business**.
-3. استخرج **Page access token** طويل الأمد بصلاحيات:
-   `instagram_basic` و `instagram_content_publish` و `pages_read_engagement`
-4. استخرج رقم حساب انستقرام (Instagram User ID) المرتبط بالصفحة.
-5. أضف السرّين: `INSTAGRAM_USER_ID` و `INSTAGRAM_ACCESS_TOKEN`
+## تشغيل يدوي
 
-## تيك توك
-غير مدعوم. النشر المباشر عبر واجهة تيك توك للتطبيقات غير المدققة يكون خاصاً فقط،
-وإرشاداتهم لا تقبل أداة مخصصة لحساباتك الشخصية. نزّل الفيديو من Artifacts وارفعه يدوياً.
-
-## التجربة
-Actions ← Ball Escape - Generate and Publish ← Run workflow، واختر `private` لأول مرة.
-
-> إذا كان مشروع Google جديداً وغير مدقَّق، قد يقفل يوتيوب الفيديوهات المرفوعة عبر الـAPI على «خاص»
-> حتى لو اخترت عام. وقتها يلزم تقديم طلب تدقيق API إلى يوتيوب.
+Actions → Ball Escape - Generate and Publish → Run workflow.
+- اترك publish مفعّلاً للنشر الفوري على القنوات الثلاث.
+- أزل علامة publish إذا أردت إنشاء الفيديو وحفظه كـ Artifact فقط دون نشر.
 
 ## الملفات
-- `src/simulator.py` — المحاكاة والصوت والعنوان
-- `src/background.py` — خلفيات المثلثات الملونة (تتغير بكل مقطع)
-- `src/publish_youtube.py` — الرفع على يوتيوب
-- `src/publish_instagram.py` — النشر على انستقرام
-- `src/publish_metricool.py` — قديم، لم يعد مستخدماً بسير العمل
 
-## إشعارات تلگرام (اختياري)
+- src/simulator.py — إنشاء المحاكاة والفيديو والصوت والبيانات الوصفية.
+- src/publish_all_buffer.py — رفع الفيديو إلى Buffer وإرسال طلب نشر فوري إلى القنوات الثلاث.
+- .github/workflows/auto_publish.yml — الجدولة 12 مرة يومياً وتشغيل الإنشاء والنشر.
+- src/notify_telegram.py — إشعارات اختيارية عن نتيجة التشغيل.
 
-يوصلك إشعار بعد كل تشغيلة: انتشر مع الرابط، أو فشل مع اسم الخطوة والسبب وطريقة الإصلاح ونص الخطأ.
-لتجربة إشعار الخطأ: Run workflow وفعّل `test_error` (يفشل بالعمد وما ينشر شي).
-
-1. بتلگرام افتح `@BotFather` وأرسل `/newbot` وانسخ التوكن.
-2. افتح البوت الجديد واضغط **Start** وأرسله أي رسالة.
-3. افتح بالمتصفح `https://api.telegram.org/bot<TOKEN>/getUpdates` (بدل `<TOKEN>` بالتوكن) وانسخ الرقم الموجود بعد `"chat":{"id":`.
-4. بـ GitHub: Settings ← Secrets and variables ← Actions ضيف `TELEGRAM_BOT_TOKEN` و `TELEGRAM_CHAT_ID`.
-5. للتجربة: Actions ← Run workflow وشيل علامة publish، فيوصلك إشعار "مقطع بدون نشر".
-
-ملف الكود: `src/notify_telegram.py`.
-
+يُحفظ الفيديو كـ Artifact لمدة 7 أيام حتى لو فشل النشر.
