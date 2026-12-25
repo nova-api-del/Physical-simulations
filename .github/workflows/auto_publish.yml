@@ -61,9 +61,9 @@ jobs:
           SEED: ${{ inputs.test_error && 'test-error' || '' }}
           GAME: ${{ inputs.game || 'auto' }}
         run: |
-          # auto: odd run numbers make the rings game, even ones the saw race
+          # auto: odd run numbers make the saw race, even ones the rings game
           if [ "$GAME" = auto ]; then
-            if [ $((GITHUB_RUN_NUMBER % 2)) -eq 0 ]; then GAME=saw-race; else GAME=rings; fi
+            if [ $((GITHUB_RUN_NUMBER % 2)) -eq 0 ]; then GAME=rings; else GAME=saw-race; fi
           fi
           if [ "$GAME" = saw-race ]; then SCRIPT=src/saw_race.py; else SCRIPT=src/simulator.py; fi
           echo "Game: $GAME"

@@ -17,11 +17,16 @@ STEP_NAMES = {
     "packages": "تنصيب مكتبات بايثون",
     "generate": "صناعة المقطع",
     "artifact": "حفظ المقطع بـ GitHub",
+    "youtube": "النشر المباشر على YouTube",
     "buffer_publish": "النشر الفوري عبر Buffer على المنصات الثلاث",
 }
 
 # (steps it applies to, text to look for in the log, cause and fix)
 HINTS = (
+    ("youtube", r"invalid_grant|HTTP 401",
+     "رمز YouTube منتهي أو ملغي. طلّع YOUTUBE_REFRESH_TOKEN جديد وحدّثه في GitHub Secrets."),
+    ("youtube", r"quotaExceeded|uploadLimitExceeded",
+     "وصلت حد الرفع اليومي بيوتيوب. انتظر لباچر."),
     ("buffer_publish", r"HTTP 401|Unauthorized|invalid token",
      "مفتاح Buffer غير صحيح أو انتهت صلاحيته. أنشئ API key جديداً وحدّث BUFFER_API_KEY في GitHub Secrets."),
     ("buffer_publish", r"HTTP 429|rate limit|usage limit",
@@ -79,30 +84,37 @@ def message():
         steps = {}
 
     made = steps.get("generate", {}).get("outcome") == "success"
+    youtube = steps.get("youtube", {})
+    youtube_state = youtube.get("outcome")
+    youtube_url = youtube.get("outputs", {}).get("url")
     buffer_state = steps.get("buffer_publish", {}).get("outcome")
     cancelled = env("JOB_STATUS") == "cancelled"
     earlier = [
         name for name in ("checkout", "python", "ffmpeg", "packages", "generate", "artifact")
         if steps.get(name, {}).get("outcome") == "failure"
     ]
+    failed = [name for name, state in (("youtube", youtube_state), ("buffer_publish", buffer_state))
+              if state == "failure"]
 
     if cancelled:
         parts = ["⏱️ انلغت التشغيلة أو تجاوزت 30 دقيقة"]
     elif not made:
         parts = ["❌ فشل إنشاء الفيديو"]
-    elif buffer_state == "success":
-        parts = [
-            "🚀 أُنشئ الفيديو وقَبِل Buffer طلب النشر الفوري للمنصات الثلاث:",
-            "YouTube • TikTok • Instagram",
-            "ملاحظة: قبول الطلب لا يؤكد اكتمال ظهوره على المنصات بعد."
-        ]
-    elif buffer_state == "failure":
-        parts = ["⚠️ أُنشئ الفيديو لكن Buffer لم يكمل طلب النشر."]
-        parts.append(failure("buffer_publish", 2200))
-    elif buffer_state == "skipped":
+    elif youtube_state in (None, "skipped") and buffer_state in (None, "skipped"):
         parts = ["🎬 أُنشئ الفيديو وحُفظ كـ Artifact دون نشر."]
     else:
-        parts = ["⚠️ حالة النشر عبر Buffer غير معروفة."]
+        parts = ["⚠️ أُنشئ الفيديو لكن النشر ما اكتمل." if failed else "🚀 أُنشئ الفيديو."]
+        if youtube_state == "success":
+            parts.append(f"✅ YouTube: {youtube_url}" if youtube_url
+                         else "⏭️ YouTube: ما انتشر، أسرار YouTube ناقصة.")
+        elif youtube_state == "failure":
+            parts.append("❌ YouTube: فشل النشر")
+        if buffer_state == "success":
+            parts.append("✅ Instagram • TikTok • X: قَبِل Buffer الطلب (مو تأكيد إنه ظهر بعد).")
+        elif buffer_state == "failure":
+            parts.append("❌ Instagram • TikTok • X: فشل النشر عبر Buffer")
+        for name in failed:
+            parts.append(failure(name, 2200 // len(failed)))
 
     if made:
         try:
